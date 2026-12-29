@@ -1,0 +1,43 @@
+name: Link do APK
+on: [push, workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      V: 4.4.1
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -o reino-etapa1.zip
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Baixar Godot
+        run: |
+          base=https://github.com/godotengine/godot-builds/releases/download/$V-stable
+          wget -q $base/Godot_v$V-stable_linux.x86_64.zip $base/Godot_v$V-stable_export_templates.tpz
+          unzip -q Godot_v$V-stable_linux.x86_64.zip
+          mkdir -p ~/.local/share/godot/export_templates
+          unzip -q Godot_v$V-stable_export_templates.tpz
+          mv templates ~/.local/share/godot/export_templates/$V.stable
+      - name: Configurar Android
+        run: |
+          keytool -genkeypair -keystore $HOME/debug.keystore -alias androiddebugkey -storepass android -keypass android -keyalg RSA -validity 10000 -dname "CN=Android Debug"
+          mkdir -p ~/.config/godot
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.4.tres
+      - name: Exportar
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /home/runner/debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+        run: |
+          mkdir -p build
+          ./Godot_v$V-stable_linux.x86_64 --headless --import
+          ./Godot_v$V-stable_linux.x86_64 --headless --export-debug Android build/reino.apk
+          test -f build/reino.apk
+      - name: Publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "apk-$GITHUB_RUN_NUMBER" build/reino.apk --title "Reino $GITHUB_RUN_NUMBER" --notes "Etapa 1"
