@@ -9,7 +9,7 @@ jobs:
       V: 4.4.1
     steps:
       - uses: actions/checkout@v4
-      - run: unzip -o reino-etapa1.zip
+      - run: unzip -o reino-etapa1.zip && python3 tools/fetch.py
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
